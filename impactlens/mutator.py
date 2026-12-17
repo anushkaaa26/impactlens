@@ -245,10 +245,12 @@ def _select_diverse_sites(
     max_mutants: int,
 ) -> list[MutationSite]:
     """Select up to max_mutants sites round-robin across the 5 operator categories."""
+    if max_mutants <= 0:
+        return []
     if len(sites) <= max_mutants:
-        return list(sites)
+        return sorted(sites, key=lambda s: (s.lineno, s.site_index))
     buckets: dict[str, list[MutationSite]] = {op: [] for op in ALL_OPERATORS}
-    for s in sites:
+    for s in sorted(sites, key=lambda s: (s.lineno, s.site_index)):
         buckets.setdefault(s.operator, []).append(s)
 
     selected: list[MutationSite] = []
