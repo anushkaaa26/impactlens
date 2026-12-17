@@ -1,0 +1,131 @@
+name: ImpactLens PR Test Selection
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  impactlens-select-and-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ImpactLens and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Restore ImpactLens graph cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .impactlens
+            .coverage
+          key: impactlens-${{ runner.os }}-${{ github.base_ref }}-${{ hashFiles('**/*.py') }}
+          restore-keys: |
+            impactlens-${{ runner.os }}-${{ github.base_ref }}-
+            impactlens-${{ runner.os }}-
+
+      - name: Index symbol graph & ingest cached coverage
+        run: |
+          impactlens index --repo .
+          if [ -f .coverage ]; then
+            python -c "from impactlens.coverage_map import ingest_coverage_db; ingest_coverage_db('.')"
+          fi
+
+      - name: Select impacted tests for PR diff
+        id: select
+        run: |
+          BASE_SHA="${{ github.event.pull_request.base.sha || 'HEAD~1' }}"
+          HEAD_SHA="${{ github.event.pull_request.head.sha || 'HEAD' }}"
+          impactlens select --repo . --base "$BASE_SHA" --head "$HEAD_SHA" --json > impactlens_report.json
+
+      - name: Run selected tests with isolation flake verifier
+        id: run_tests
+        run: |
+          BASE_SHA="${{ github.event.pull_request.base.sha || 'HEAD~1' }}"
+          HEAD_SHA="${{ github.event.pull_request.head.sha || 'HEAD' }}"
+          impactlens run --repo . --base "$BASE_SHA" --head "$HEAD_SHA" --json > impactlens_run.json
+
+      - name: Post ImpactLens PR report comment
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync('impactlens_report.json')) return;
+            const report = JSON.parse(fs.readFileSync('impactlens_report.json', 'utf8'));
+            let runData = null;
+            if (fs.existsSync('impactlens_run.json')) {
+              runData = JSON.parse(fs.readFileSync('impactlens_run.json', 'utf8')).execution;
+            }
+
+            const marker = '<!-- impactlens-pr-report -->';
+            const fallbackBadge = report.fallback_full_suite
+              ? `> **Full-Suite Fallback Triggered:** \`${report.fallback_reason}\``
+              : `> **Targeted Subset Active** · BFS depth: \`${report.bfs_depth_used}\` · Signature change: \`${report.has_signature_change}\``;
+
+            const topTests = (report.selected_tests || []).slice(0, 20).map((t) => {
+              const dist = t.distance === null || t.distance === undefined ? '-' : String(t.distance);
+              const pathStr = String(t.shortest_path || '').replace(/\|/g, '\\|');
+              return `| \`${t.test_id}\` | \`${t.selection_reason}\` | ${dist} | \`${pathStr}\` |`;
+            });
+
+            const overflow = report.selected_tests.length > 20
+              ? `\n_...and ${report.selected_tests.length - 20} more selected tests._\n`
+              : '';
+
+            const execSection = runData
+              ? `### Execution Summary\n- **Status:** ${runData.ok ? 'PASS' : 'FAIL'}\n- **Passed:** ${runData.passed_count} | **Confirmed Failures:** ${runData.failed_count} | **Order-Dependent Flakes Isolated:** ${runData.flaky_count}\n- **Wall Clock:** ${runData.wall_clock_ms.toFixed(1)} ms\n`
+              : '';
+
+            const body = [
+              marker,
+              `## ImpactLens Change-Impact Report`,
+              ``,
+              fallbackBadge,
+              ``,
+              `- **Selected:** \`${report.selected_count}\` / \`${report.total_tests}\` tests (\`${report.selection_pct.toFixed(1)}%\`)`,
+              `- **Skipped:** \`${report.skipped_count}\` unaffected tests`,
+              ``,
+              execSection,
+              `### Impacted Tests & Shortest Reasoning Paths`,
+              topTests.length
+                ? `| Test ID | Reason | Hops | Shortest Reasoning Path |\n| :--- | :--- | :---: | :--- |\n${topTests.join('\n')}${overflow}`
+                : `_No impacted tests found for this diff._`,
+            ].join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }

@@ -1,0 +1,29 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# ImpactLens & coverage artifacts
+.impactlens/
+.coverage
+.coverage.*
+coverage.xml
+.testmondata
+junit.xml
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Environment & OS
+.env
+.env.*
+!.env.example
+.DS_Store

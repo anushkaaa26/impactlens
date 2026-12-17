@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "impactlens"
+version = "0.1.0"
+description = "Deterministic change-impact test selection engine with mutation-gated test generation, benchmark harness, and interactive impact dashboard."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "duckdb>=1.0.0",
+    "pytest>=8.0.0",
+    "coverage>=7.4.0",
+    "pytest-testmon>=2.1.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "pydantic>=2.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx>=0.27.0",
+]
+
+[project.scripts]
+impactlens = "impactlens.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["impactlens*", "benchmark*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
