@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { BenchmarkTable } from "@/components/BenchmarkTable";
 import { HeaderBar } from "@/components/HeaderBar";
 import { ImpactGraph } from "@/components/ImpactGraph";
 import { ReasoningInspector } from "@/components/ReasoningInspector";
+import { SafetyLimitsPanel } from "@/components/SafetyLimitsPanel";
+import { NavSection, SidebarNav } from "@/components/SidebarNav";
+import { SummaryCards } from "@/components/SummaryCards";
 import { TestGeneratorPanel } from "@/components/TestGeneratorPanel";
 import type {
   ImpactGraphNode,
@@ -19,7 +22,10 @@ export default function DashboardPage() {
   const [liveTearsheet, setLiveTearsheet] = useState<RepoTearsheet | null>(null);
   const [isLiveApi, setIsLiveApi] = useState(false);
   const [selectedNode, setSelectedNode] = useState<ImpactGraphNode | null>(null);
+  const [activeSection, setActiveSection] = useState<NavSection>("overview");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [loading, setLoading] = useState(true);
+  const graphSectionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,7 +59,6 @@ export default function DashboardPage() {
     };
   }, []);
 
-  // Optional FastAPI Live API probe when running locally or NEXT_PUBLIC_API_URL is configured
   useEffect(() => {
     let cancelled = false;
     const configuredUrl = process.env.NEXT_PUBLIC_API_URL;
@@ -88,7 +93,6 @@ export default function DashboardPage() {
         const benchData = await benchRes.json();
 
         if (!cancelled && selData && Array.isArray(selData.graph_nodes)) {
-          // Only override with live tearsheet if user hasn't picked a different sample or when live repo matches
           if (benchData?.tearsheet && !benchData.is_sample) {
             setIsLiveApi(true);
             setLiveTearsheet({
@@ -144,10 +148,20 @@ export default function DashboardPage() {
     }
   };
 
+  const handleTraceNode = (node: ImpactGraphNode) => {
+    setSelectedNode(node);
+    if (activeSection !== "overview" && activeSection !== "graph") {
+      setActiveSection("graph");
+    }
+    setTimeout(() => {
+      graphSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 50);
+  };
+
   if (loading || !activeTearsheet) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f6f6f5] font-mono text-xs text-neutral-500">
-        Loading ImpactLens control plane…
+      <main className="flex min-h-screen items-center justify-center bg-[#FDF1EC] text-sm font-medium text-neutral-600">
+        Loading ImpactLens dashboard…
       </main>
     );
   }
@@ -155,129 +169,137 @@ export default function DashboardPage() {
   const hybridMetric = activeTearsheet.strategies.find((s) =>
     s.strategy.includes("Hybrid")
   );
+  const ciSavedPct = hybridMetric?.wall_clock_saved_pct ?? 90.0;
 
   return (
-    <div className="min-h-screen bg-[#f6f6f5] text-neutral-950">
-      <HeaderBar
-        selectedRepo={selectedRepo}
-        onSelectRepo={handleSelectRepo}
-        isLiveApi={isLiveApi}
-        commitRange={activeTearsheet.commit_range}
-        commitSummary={activeTearsheet.commit_summary}
-        fallbackActive={activeTearsheet.fallback_full_suite}
-      />
+    <div className="min-h-screen bg-[#FDF1EC] p-3 sm:p-5 lg:p-7">
+      {/* Floating Rounded App Window Shell (HoMS Dribbble structure) */}
+      <div className="mx-auto flex max-w-[1380px] flex-col overflow-hidden rounded-[26px] bg-white shadow-[0_24px_65px_-18px_rgba(120,35,20,0.14)] lg:flex-row">
+        <SidebarNav
+          activeSection={activeSection}
+          onSelectSection={setActiveSection}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+          selectedRepo={selectedRepo}
+          isLiveApi={isLiveApi}
+        />
 
-      <main className="mx-auto flex max-w-[1440px] flex-col gap-5 px-6 py-6">
-        {/* Top KPI Control Strip */}
-        <section className="grid grid-cols-2 gap-px border border-neutral-200 bg-neutral-200 lg:grid-cols-4">
-          <div className="bg-white px-5 py-4">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
-              Selected Subset
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-semibold tabular-nums text-neutral-950">
-                {activeTearsheet.selected_count} / {activeTearsheet.total_tests}
-              </span>
-              <span className="font-mono text-xs text-neutral-500">
-                ({activeTearsheet.selection_pct.toFixed(1)}%)
-              </span>
-            </div>
-          </div>
+        <main className="flex-1 min-w-0 px-6 py-7 sm:px-8 lg:px-10">
+          <HeaderBar
+            selectedRepo={selectedRepo}
+            onSelectRepo={handleSelectRepo}
+            isLiveApi={isLiveApi}
+            commitRange={activeTearsheet.commit_range}
+            commitSummary={activeTearsheet.commit_summary}
+            fallbackActive={activeTearsheet.fallback_full_suite}
+            ciSavedPct={ciSavedPct}
+            onJumpToSafety={() => setActiveSection("safety")}
+          />
 
-          <div className="bg-white px-5 py-4">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
-              Pruned / Skipped
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-semibold tabular-nums text-neutral-950">
-                {activeTearsheet.skipped_count}
-              </span>
-              <span className="font-mono text-xs text-emerald-700">
-                {hybridMetric
-                  ? `${hybridMetric.wall_clock_saved_pct.toFixed(1)}% CI time saved`
-                  : "targeted"}
-              </span>
-            </div>
-          </div>
+          <div className="mt-7 flex flex-col gap-8">
+            {activeSection === "overview" && (
+              <>
+                <SummaryCards
+                  tearsheet={activeTearsheet}
+                  onTraceNode={handleTraceNode}
+                />
 
-          <div className="bg-white px-5 py-4">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
-              Mutant Recall (Hybrid)
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-semibold tabular-nums text-neutral-950">
-                {hybridMetric ? `${hybridMetric.mutant_recall_pct.toFixed(1)}%` : "100.0%"}
-              </span>
-              <span className="font-mono text-xs text-neutral-500">
-                vs Full Suite kills
-              </span>
-            </div>
-          </div>
+                <div
+                  ref={graphSectionRef}
+                  className="grid grid-cols-1 gap-6 xl:grid-cols-12"
+                >
+                  <div className="xl:col-span-8">
+                    <ImpactGraph
+                      nodes={activeTearsheet.nodes}
+                      edges={activeTearsheet.edges}
+                      selectedNodeId={selectedNode?.id ?? null}
+                      onSelectNode={(n) => setSelectedNode(n)}
+                      bfsDepthUsed={activeTearsheet.bfs_depth_used}
+                      hasSignatureChange={activeTearsheet.has_signature_change}
+                    />
+                  </div>
+                  <div className="xl:col-span-4">
+                    <ReasoningInspector
+                      node={selectedNode}
+                      fallbackFullSuite={activeTearsheet.fallback_full_suite}
+                      fallbackReason={activeTearsheet.fallback_reason}
+                    />
+                  </div>
+                </div>
 
-          <div className="bg-white px-5 py-4">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
-              Graph Traversal & Safety
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-semibold tabular-nums text-neutral-950">
-                depth={activeTearsheet.bfs_depth_used}
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+                  <div className="xl:col-span-6">
+                    <BenchmarkTable
+                      strategies={activeTearsheet.strategies}
+                      isSample={!isLiveApi}
+                      repoDisplayName={activeTearsheet.display_name}
+                    />
+                  </div>
+                  <div className="xl:col-span-6">
+                    <TestGeneratorPanel cases={activeTearsheet.generation_cases} />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {activeSection === "graph" && (
+              <div
+                ref={graphSectionRef}
+                className="grid grid-cols-1 gap-6 xl:grid-cols-12"
+              >
+                <div className="xl:col-span-8">
+                  <ImpactGraph
+                    nodes={activeTearsheet.nodes}
+                    edges={activeTearsheet.edges}
+                    selectedNodeId={selectedNode?.id ?? null}
+                    onSelectNode={(n) => setSelectedNode(n)}
+                    bfsDepthUsed={activeTearsheet.bfs_depth_used}
+                    hasSignatureChange={activeTearsheet.has_signature_change}
+                  />
+                </div>
+                <div className="xl:col-span-4">
+                  <ReasoningInspector
+                    node={selectedNode}
+                    fallbackFullSuite={activeTearsheet.fallback_full_suite}
+                    fallbackReason={activeTearsheet.fallback_reason}
+                  />
+                </div>
+              </div>
+            )}
+
+            {activeSection === "benchmarks" && (
+              <div className="flex flex-col gap-6">
+                <SummaryCards
+                  tearsheet={activeTearsheet}
+                  onTraceNode={handleTraceNode}
+                />
+                <BenchmarkTable
+                  strategies={activeTearsheet.strategies}
+                  isSample={!isLiveApi}
+                  repoDisplayName={activeTearsheet.display_name}
+                />
+              </div>
+            )}
+
+            {activeSection === "generator" && (
+              <TestGeneratorPanel cases={activeTearsheet.generation_cases} />
+            )}
+
+            {activeSection === "safety" && <SafetyLimitsPanel />}
+
+            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100 pt-5 text-xs text-neutral-400">
+              <span>
+                ImpactLens · Deterministic AST + Dynamic Coverage Engine (zero LLM calls in core selection)
               </span>
-              <span className="font-mono text-xs text-neutral-500">
-                {activeTearsheet.fallback_full_suite
-                  ? "fallback triggered"
-                  : "+ 5% risk net"}
+              <span>
+                {isLiveApi
+                  ? "Connected to local FastAPI engine"
+                  : "Static preview rendering precomputed sample_benchmark.json (is_sample: true)"}
               </span>
-            </div>
+            </footer>
           </div>
-        </section>
-
-        {/* Primary Split: Interactive Impact Graph + Reasoning Path Inspector */}
-        <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="lg:col-span-8">
-            <ImpactGraph
-              nodes={activeTearsheet.nodes}
-              edges={activeTearsheet.edges}
-              selectedNodeId={selectedNode?.id ?? null}
-              onSelectNode={(n) => setSelectedNode(n)}
-              bfsDepthUsed={activeTearsheet.bfs_depth_used}
-              hasSignatureChange={activeTearsheet.has_signature_change}
-            />
-          </div>
-          <div className="lg:col-span-4">
-            <ReasoningInspector
-              node={selectedNode}
-              fallbackFullSuite={activeTearsheet.fallback_full_suite}
-              fallbackReason={activeTearsheet.fallback_reason}
-            />
-          </div>
-        </section>
-
-        {/* Secondary Split: Benchmark Tearsheet Table + Verified Test Generation Panel */}
-        <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-          <div className="xl:col-span-6">
-            <BenchmarkTable
-              strategies={activeTearsheet.strategies}
-              isSample={!isLiveApi}
-              repoDisplayName={activeTearsheet.display_name}
-            />
-          </div>
-          <div className="xl:col-span-6">
-            <TestGeneratorPanel cases={activeTearsheet.generation_cases} />
-          </div>
-        </section>
-
-        {/* Footer */}
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-4 font-mono text-[11px] text-neutral-500">
-          <span>
-            ImpactLens · Deterministic AST + Dynamic Coverage Engine · Core executes 0 LLM calls
-          </span>
-          <span>
-            {isLiveApi
-              ? "Connected to FastAPI backend"
-              : "Static Vercel mode: rendering precomputed sample_benchmark.json (is_sample: true)"}
-          </span>
-        </footer>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

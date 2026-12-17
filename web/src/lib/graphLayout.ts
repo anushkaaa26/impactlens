@@ -24,10 +24,10 @@ export interface DagLayoutResult {
   columns: { index: number; title: string; x: number }[];
 }
 
-const NODE_W = 228;
-const NODE_H = 58;
-const COL_GAP = 104;
-const ROW_GAP = 18;
+const NODE_W = 256;
+const NODE_H = 66;
+const COL_GAP = 108;
+const ROW_GAP = 20;
 const PAD_X = 28;
 const PAD_TOP = 54;
 const PAD_BOTTOM = 28;
@@ -75,9 +75,9 @@ export function computeDagLayout(
       return a.label.localeCompare(b.label);
     });
 
-  // Group intermediate nodes into depth sub-columns if multi-hop
   const maxInterHop = intermediateNodes.reduce(
-    (acc, n) => Math.max(acc, typeof n.distance === "number" && n.distance > 0 ? n.distance : 1),
+    (acc, n) =>
+      Math.max(acc, typeof n.distance === "number" && n.distance > 0 ? n.distance : 1),
     intermediateNodes.length > 0 ? 1 : 0
   );
 
@@ -126,12 +126,12 @@ export function computeDagLayout(
 
     const colTitle =
       rawCol === 0
-        ? "CHANGED SYMBOLS"
+        ? "1. Changed Code"
         : rawCol === testColIndex
-          ? "TEST SUITE TARGETS"
+          ? "Test Suite Targets"
           : maxInterHop > 1
-            ? `CALL DEPTH +${rawCol}`
-            : "INTERMEDIATE CALLERS";
+            ? `Call Depth +${rawCol}`
+            : "2. Intermediate Callers";
 
     columns.push({ index: compactCol, title: colTitle, x: colX });
 
@@ -149,16 +149,13 @@ export function computeDagLayout(
     });
   }
 
-  // Determine which nodes/edges belong to the selected node's reasoning chain
   const highlightedIds = new Set<string>();
   if (selectedNodeId && nodeMap.has(selectedNodeId)) {
     highlightedIds.add(selectedNodeId);
     const sel = nodeMap.get(selectedNodeId)!;
-    // Trace shortest_path labels or forward/backward reachable edges in visible DAG
     const queue = [selectedNodeId];
     const seen = new Set<string>([selectedNodeId]);
     if (sel.category !== "changed") {
-      // Walk from selected test/intermediate back toward changed symbols (dst_id direction)
       while (queue.length > 0) {
         const cur = queue.shift()!;
         for (const e of filteredEdges) {
@@ -170,7 +167,6 @@ export function computeDagLayout(
         }
       }
     } else {
-      // Walk from changed symbol forward to impacted dependents
       while (queue.length > 0) {
         const cur = queue.shift()!;
         for (const e of filteredEdges) {
@@ -184,8 +180,6 @@ export function computeDagLayout(
     }
   }
 
-  // Edges in GraphDB are src_id (dependent/test) -> dst_id (dependency/changed symbol).
-  // Visually draw impact propagation left-to-right: from dependency (dst_id) to dependent (src_id).
   const positionedEdges: PositionedEdge[] = [];
   for (const edge of filteredEdges) {
     const fromNode = nodeMap.get(edge.dst_id);

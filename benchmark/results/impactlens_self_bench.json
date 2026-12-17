@@ -1,0 +1,64 @@
+{
+  "is_sample": false,
+  "repo_name": "impactlens",
+  "repo_path": "/Users/anushkadhiman/.gemini/antigravity/scratch/impactlens",
+  "commits_evaluated": 1,
+  "generated_at": "2026-12-17T18:20:09.386324+00:00",
+  "strategies": [
+    {
+      "strategy": "Full Suite",
+      "tests_selected_pct": 100.0,
+      "mutant_recall_pct": 100.0,
+      "wall_clock_saved_pct": 0.0,
+      "indexing_overhead_ms": 0.0,
+      "avg_runtime_ms": 5837.67
+    },
+    {
+      "strategy": "Same-file Heuristic",
+      "tests_selected_pct": 11.76,
+      "mutant_recall_pct": 100.0,
+      "wall_clock_saved_pct": 95.36,
+      "indexing_overhead_ms": 0.0,
+      "avg_runtime_ms": 270.72
+    },
+    {
+      "strategy": "pytest-testmon",
+      "tests_selected_pct": 23.53,
+      "mutant_recall_pct": 100.0,
+      "wall_clock_saved_pct": 35.71,
+      "indexing_overhead_ms": 0.0,
+      "avg_runtime_ms": 3753.02
+    },
+    {
+      "strategy": "ImpactLens (Static Only)",
+      "tests_selected_pct": 11.76,
+      "mutant_recall_pct": 100.0,
+      "wall_clock_saved_pct": 94.76,
+      "indexing_overhead_ms": 53.22,
+      "avg_runtime_ms": 305.76
+    },
+    {
+      "strategy": "ImpactLens (Hybrid + Risk Sample)",
+      "tests_selected_pct": 100.0,
+      "mutant_recall_pct": 100.0,
+      "wall_clock_saved_pct": 0.0,
+      "indexing_overhead_ms": 437.88,
+      "avg_runtime_ms": 6735.48
+    }
+  ],
+  "commits": [
+    {
+      "base": "5a7b710b",
+      "head": "df0daec0",
+      "total_tests": 17,
+      "mutants_generated": 4,
+      "full_killed_mutants": 1,
+      "fallback_full_suite": false,
+      "full_runtime_ms": 5837.67,
+      "same_file_selected": 2,
+      "testmon_selected": 4,
+      "impactlens_static_selected": 2,
+      "impactlens_hybrid_selected": 17
+    }
+  ]
+}

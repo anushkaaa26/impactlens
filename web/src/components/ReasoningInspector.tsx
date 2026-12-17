@@ -9,22 +9,33 @@ interface ReasoningInspectorProps {
   fallbackReason: string | null;
 }
 
-const REASON_LABELS: Record<string, { label: string; cls: string }> = {
+const REASON_DETAILS: Record<
+  string,
+  { badge: string; title: string; explanation: string }
+> = {
   dynamic_cov: {
-    label: "dynamic_cov (observed runtime .coverage hit)",
-    cls: "border-amber-300 bg-amber-50 text-amber-900",
+    badge: "bg-amber-50 text-amber-900 border-amber-200",
+    title: "Direct Dynamic Coverage Hit",
+    explanation:
+      "Observed directly executing the changed symbol during the latest coverage run.",
   },
   static_fallback: {
-    label: "static_fallback (AST call/inherit/import graph)",
-    cls: "border-blue-300 bg-blue-50 text-blue-900",
+    badge: "bg-blue-50 text-blue-900 border-blue-200",
+    title: "Static Call-Graph Match",
+    explanation:
+      "Reached by walking callers, imports, or fixtures backwards from the modified symbol.",
   },
   risk_sample: {
-    label: "risk_sample (5% / min-15 deterministic safety net)",
-    cls: "border-purple-300 bg-purple-50 text-purple-900",
+    badge: "bg-purple-50 text-purple-900 border-purple-200",
+    title: "Safety-Net Risk Sample (5%)",
+    explanation:
+      "Included by deterministic risk sampling based on past failures, recent churn, and shared fixtures.",
   },
   full_suite_fallback: {
-    label: "full_suite_fallback (safety fallback triggered)",
-    cls: "border-red-300 bg-red-50 text-red-900",
+    badge: "bg-red-50 text-red-900 border-red-200",
+    title: "Full-Suite Safety Fallback",
+    explanation:
+      "Selected because a module-level or configuration change could affect the whole suite.",
   },
 };
 
@@ -37,107 +48,108 @@ export function ReasoningInspector({
     ? node.shortest_path.split(" ← ").map((t) => t.trim())
     : [];
 
-  const reasonBadge = node?.selection_reason
-    ? REASON_LABELS[node.selection_reason] ?? {
-        label: node.selection_reason,
-        cls: "border-neutral-300 bg-neutral-100 text-neutral-800",
+  const reasonInfo = node?.selection_reason
+    ? REASON_DETAILS[node.selection_reason] ?? {
+        badge: "bg-neutral-100 text-neutral-800 border-neutral-200",
+        title: node.selection_reason,
+        explanation: "Selected by ImpactLens rules.",
       }
     : null;
 
   return (
-    <aside className="flex flex-col border border-neutral-200 bg-white">
-      <div className="border-b border-neutral-200 px-5 py-3.5">
-        <h2 className="text-sm font-semibold tracking-tight text-neutral-950">
+    <aside className="flex h-full flex-col rounded-2xl border border-neutral-200 bg-white overflow-hidden">
+      <div className="border-b border-neutral-100 px-6 py-4">
+        <h2 className="text-base font-bold text-neutral-900">
           Reasoning Path Inspector
         </h2>
-        <p className="font-mono text-[11px] text-neutral-500">
-          Exact deterministic provenance for selected symbol or test
+        <p className="mt-0.5 text-xs text-neutral-500">
+          Plain-English breakdown of why this node was included or skipped
         </p>
       </div>
 
       {!node ? (
-        <div className="flex flex-1 items-center justify-center p-8 text-center font-mono text-xs text-neutral-500">
-          Select any node in the Impact Graph to inspect its reasoning chain.
+        <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-neutral-500">
+          Click any node in the graph or a test card above to inspect its exact provenance.
         </div>
       ) : (
-        <div className="flex flex-1 flex-col gap-4 p-5">
-          {/* Identity */}
-          <div className="border border-neutral-200 bg-neutral-50 p-3.5">
+        <div className="flex flex-1 flex-col gap-5 p-6">
+          {/* Warm-tinted Node Header */}
+          <div className="rounded-xl bg-[#FDF1EC] p-4">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
-                  Symbol ID ({node.kind})
-                </div>
-                <div className="mt-0.5 break-all font-mono text-xs font-semibold text-neutral-950">
-                  {node.id}
-                </div>
-              </div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                {node.kind} Symbol
+              </span>
               {node.line_span && (
-                <span className="shrink-0 border border-neutral-300 bg-white px-2 py-0.5 font-mono text-[10px] text-neutral-700">
+                <span className="rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-neutral-700 shadow-sm">
                   {node.line_span}
                 </span>
               )}
             </div>
-            <div className="mt-2 font-mono text-[11px] text-neutral-600">
-              File: <span className="text-neutral-900">{node.file}</span>
+            <div className="mt-1 break-all font-mono text-xs font-bold text-neutral-900">
+              {node.id}
+            </div>
+            <div className="mt-1.5 text-xs text-neutral-600">
+              Located in <span className="font-mono text-neutral-900">{node.file}</span>
             </div>
           </div>
 
-          {/* Classification & Selection Reason */}
-          <div className="grid grid-cols-1 gap-3">
-            <div>
-              <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-neutral-500">
-                Change Classification
-              </div>
-              <div className="inline-flex border border-neutral-300 bg-white px-2.5 py-1 font-mono text-xs text-neutral-900">
-                {node.change_type ? node.change_type : node.category === "pruned" ? "unaffected (pruned)" : "transitive_dependent"}
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-neutral-500">
-                Selection Reason
-              </div>
-              {reasonBadge ? (
-                <div className={`border px-2.5 py-1.5 font-mono text-xs ${reasonBadge.cls}`}>
-                  {reasonBadge.label}
-                </div>
-              ) : (
-                <div className="border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 font-mono text-xs text-neutral-600">
-                  {node.category === "changed"
-                    ? "Root modified symbol (BFS seed)"
-                    : node.category === "intermediate"
-                      ? "Intermediate graph hop"
-                      : "Pruned — zero static or dynamic path from diff"}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Shortest Path Breadcrumbs */}
+          {/* Selection Reason */}
           <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
-                Shortest Reasoning Path
-              </span>
-              <span className="font-mono text-[11px] text-neutral-600">
-                {typeof node.distance === "number" ? `${node.distance} hop(s)` : "non-graph / skipped"}
+            <div className="mb-1.5 text-xs font-semibold text-neutral-700">
+              Selection Reason
+            </div>
+            {reasonInfo ? (
+              <div className={`rounded-xl border p-3.5 ${reasonInfo.badge}`}>
+                <div className="text-xs font-bold">{reasonInfo.title}</div>
+                <p className="mt-1 text-xs opacity-90">{reasonInfo.explanation}</p>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 text-xs text-neutral-600">
+                {node.category === "changed"
+                  ? "This symbol was edited directly in the git diff (root of impact search)."
+                  : node.category === "intermediate"
+                    ? "Intermediate function connecting changed code to downstream tests."
+                    : "No dependency path or coverage overlap found — safely skipped."}
+              </div>
+            )}
+          </div>
+
+          {/* Change Classification */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 px-4 py-3 text-xs">
+            <span className="font-medium text-neutral-600">Change Classification</span>
+            <span className="rounded-md bg-neutral-100 px-2.5 py-1 font-mono font-semibold text-neutral-900">
+              {node.change_type
+                ? node.change_type
+                : node.category === "pruned"
+                  ? "unaffected"
+                  : "transitive_dependent"}
+            </span>
+          </div>
+
+          {/* Shortest Reasoning Path */}
+          <div>
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="font-semibold text-neutral-700">Shortest Reasoning Path</span>
+              <span className="text-neutral-500">
+                {typeof node.distance === "number"
+                  ? `${node.distance} ${node.distance === 1 ? "hop" : "hops"}`
+                  : "No graph path"}
               </span>
             </div>
 
             {pathTokens.length > 0 ? (
-              <div className="border border-neutral-200 bg-neutral-950 p-3 font-mono text-xs text-neutral-100">
+              <div className="rounded-xl bg-neutral-900 p-3.5 font-mono text-xs text-white">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {pathTokens.map((tok, i) => (
                     <React.Fragment key={`${tok}-${i}`}>
                       {i > 0 && <span className="text-neutral-400">←</span>}
                       <span
-                        className={`rounded-sm px-1.5 py-0.5 ${
+                        className={`rounded-md px-2 py-1 ${
                           i === 0
-                            ? "bg-red-950 text-red-200 border border-red-700/60"
+                            ? "bg-[#C4000A] text-white"
                             : i === pathTokens.length - 1
-                              ? "bg-neutral-800 text-white border border-neutral-600"
-                              : "bg-neutral-900 text-neutral-200 border border-neutral-700"
+                              ? "bg-white text-neutral-900 font-semibold"
+                              : "bg-neutral-800 text-neutral-200"
                         }`}
                       >
                         {tok}
@@ -147,27 +159,27 @@ export function ReasoningInspector({
                 </div>
               </div>
             ) : (
-              <div className="border border-dashed border-neutral-300 bg-neutral-50 p-3 font-mono text-xs text-neutral-500">
-                No dependency path from modified symbols. Test safely pruned.
+              <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50 p-3.5 text-xs text-neutral-500">
+                No path from modified symbols. Test pruned safely.
               </div>
             )}
           </div>
 
-          {/* Historical Metrics */}
-          <div className="mt-auto grid grid-cols-2 gap-3 border-t border-neutral-100 pt-3">
-            <div className="border border-neutral-200 p-2.5">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
-                Hist. Fail Count
+          {/* Metrics Pair */}
+          <div className="mt-auto grid grid-cols-2 gap-3 pt-1">
+            <div className="rounded-xl border border-neutral-200 p-3.5">
+              <div className="text-[11px] font-medium text-neutral-500">
+                Historical Fails
               </div>
-              <div className="mt-0.5 font-mono text-base font-semibold tabular-nums text-neutral-950">
+              <div className="mt-0.5 text-xl font-bold tabular-nums text-neutral-900">
                 {node.fail_count ?? 0}
               </div>
             </div>
-            <div className="border border-neutral-200 p-2.5">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
+            <div className="rounded-xl border border-neutral-200 p-3.5">
+              <div className="text-[11px] font-medium text-neutral-500">
                 Avg Duration
               </div>
-              <div className="mt-0.5 font-mono text-base font-semibold tabular-nums text-neutral-950">
+              <div className="mt-0.5 text-xl font-bold tabular-nums text-neutral-900">
                 {typeof node.avg_duration_ms === "number"
                   ? `${node.avg_duration_ms.toFixed(1)} ms`
                   : "—"}
@@ -176,8 +188,8 @@ export function ReasoningInspector({
           </div>
 
           {fallbackFullSuite && fallbackReason && (
-            <div className="border border-red-200 bg-red-50 p-2.5 font-mono text-[11px] text-red-800">
-              Fallback Trigger: {fallbackReason}
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+              <span className="font-semibold">Fallback Trigger:</span> {fallbackReason}
             </div>
           )}
         </div>

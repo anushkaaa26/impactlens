@@ -26,19 +26,19 @@ const CATEGORY_STYLE: Record<
 > = {
   changed: {
     bg: "#FEF2F2",
-    border: "#DC2626",
+    border: "#C4000A",
     text: "#7F1D1D",
-    dot: "#DC2626",
+    dot: "#C4000A",
     badge: "CHANGED",
-    label: "Changed symbols",
+    label: "Changed code",
   },
   intermediate: {
     bg: "#FFFFFF",
-    border: "#404040",
+    border: "#525252",
     text: "#171717",
-    dot: "#525252",
+    dot: "#404040",
     badge: "CALLER",
-    label: "Intermediate callers",
+    label: "Intermediate caller",
   },
   dynamic_cov: {
     bg: "#FFFBEB",
@@ -46,7 +46,7 @@ const CATEGORY_STYLE: Record<
     text: "#78350F",
     dot: "#D97706",
     badge: "DYNAMIC",
-    label: "Direct dynamic hits",
+    label: "Dynamic coverage hit",
   },
   static_fallback: {
     bg: "#EFF6FF",
@@ -54,7 +54,7 @@ const CATEGORY_STYLE: Record<
     text: "#1E3A8A",
     dot: "#2563EB",
     badge: "STATIC",
-    label: "Static-only fallback",
+    label: "Static AST fallback",
   },
   risk_sample: {
     bg: "#F5F3FF",
@@ -77,12 +77,12 @@ const CATEGORY_STYLE: Record<
     border: "#D4D4D4",
     text: "#737373",
     dot: "#A3A3A3",
-    badge: "PRUNED",
-    label: "Pruned / skipped",
+    badge: "SKIPPED",
+    label: "Safely skipped",
   },
 };
 
-function truncateMiddle(text: string, maxLen: number): string {
+function truncateText(text: string, maxLen: number): string {
   if (text.length <= maxLen) return text;
   return text.slice(0, maxLen - 1) + "…";
 }
@@ -106,19 +106,19 @@ export function ImpactGraph({
   const anyEdgeHighlighted = layout.edges.some((e) => e.isHighlighted);
 
   return (
-    <section className="flex flex-col border border-neutral-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 px-5 py-3.5">
+    <section className="flex flex-col rounded-2xl border border-neutral-200 bg-white overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 px-6 py-4">
         <div>
-          <h2 className="text-sm font-semibold tracking-tight text-neutral-950">
+          <h2 className="text-base font-bold text-neutral-900">
             Interactive Impact Graph
           </h2>
-          <p className="font-mono text-[11px] text-neutral-500">
-            Directed static + dynamic reverse-BFS DAG · depth={bfsDepthUsed}
-            {hasSignatureChange ? " (signature broadened ≥ 2)" : ""} · click any node to trace path
+          <p className="mt-0.5 text-xs text-neutral-500">
+            How code changes reach tests across AST calls and dynamic coverage (depth {bfsDepthUsed}
+            {hasSignatureChange ? ", broadened for signature change" : ""})
           </p>
         </div>
 
-        <div className="inline-flex border border-neutral-200 bg-neutral-50 p-0.5 font-mono text-[11px]">
+        <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-1 text-xs font-medium">
           {(
             [
               { id: "all", label: "All Nodes" },
@@ -130,10 +130,10 @@ export function ImpactGraph({
               key={tab.id}
               type="button"
               onClick={() => setFilterMode(tab.id)}
-              className={`px-2.5 py-1 transition-colors ${
+              className={`rounded-md px-3 py-1 transition-all ${
                 filterMode === tab.id
-                  ? "bg-neutral-900 text-white"
-                  : "text-neutral-600 hover:text-neutral-950"
+                  ? "bg-[#C4000A] text-white shadow-sm"
+                  : "text-neutral-600 hover:text-neutral-900"
               }`}
             >
               {tab.label}
@@ -142,8 +142,8 @@ export function ImpactGraph({
         </div>
       </div>
 
-      {/* Legend bar */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-neutral-100 bg-neutral-50/70 px-5 py-2.5 text-[11px]">
+      {/* Legend */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-neutral-100 bg-[#FDF1EC]/50 px-6 py-2.5 text-xs">
         {(
           [
             "changed",
@@ -155,10 +155,10 @@ export function ImpactGraph({
         ).map((cat) => {
           const st = CATEGORY_STYLE[cat];
           return (
-            <div key={cat} className="flex items-center gap-1.5 font-mono text-neutral-700">
+            <div key={cat} className="flex items-center gap-2 text-neutral-700">
               <span
-                className="inline-block h-2.5 w-2.5 border"
-                style={{ backgroundColor: st.bg, borderColor: st.border }}
+                className="inline-block h-2.5 w-2.5 rounded-full border"
+                style={{ backgroundColor: st.dot, borderColor: st.border }}
               />
               <span>{st.label}</span>
             </div>
@@ -167,10 +167,10 @@ export function ImpactGraph({
       </div>
 
       {/* Directed SVG DAG */}
-      <div className="overflow-x-auto bg-[#FCFCFC] p-3">
+      <div className="overflow-x-auto bg-[#FAFAFA] p-4">
         <svg
           viewBox={`0 0 ${layout.width} ${layout.height}`}
-          className="h-auto min-w-[740px] w-full select-none"
+          className="h-auto w-full min-w-[540px] select-none"
           role="img"
           aria-label="ImpactLens directed dependency graph"
         >
@@ -210,25 +210,23 @@ export function ImpactGraph({
             </marker>
           </defs>
 
-          {/* Subtle Swiss grid columns */}
+          {/* Column Headers */}
           {layout.columns.map((col) => (
             <g key={col.index}>
               <text
                 x={col.x}
                 y={26}
-                fill="#737373"
-                fontSize="10"
-                fontFamily="ui-monospace, SFMono-Regular, monospace"
-                letterSpacing="0.08em"
+                fill="#525252"
+                fontSize="11.5"
                 fontWeight="600"
               >
                 {col.title}
               </text>
               <line
                 x1={col.x}
-                y1={34}
-                x2={col.x + 228}
-                y2={34}
+                y1={35}
+                x2={col.x + 256}
+                y2={35}
                 stroke="#E5E5E5"
                 strokeWidth="1"
               />
@@ -257,33 +255,34 @@ export function ImpactGraph({
                 key={edge.id}
                 onMouseEnter={() => setHoveredEdgeId(edge.id)}
                 onMouseLeave={() => setHoveredEdgeId(null)}
-                style={{ opacity: dimmed ? 0.22 : 1, transition: "opacity 150ms ease" }}
+                style={{ opacity: dimmed ? 0.2 : 1, transition: "opacity 150ms ease" }}
               >
                 <path
                   d={edge.pathD}
                   fill="none"
                   stroke={strokeColor}
-                  strokeWidth={edge.isHighlighted ? 2.2 : 1.4}
+                  strokeWidth={edge.isHighlighted ? 2.4 : 1.5}
                   strokeDasharray={isDyn ? "5 3" : undefined}
                   markerEnd={markerId}
                 />
                 {(edge.isHighlighted || hoveredEdgeId === edge.id) && (
                   <g transform={`translate(${edge.labelX}, ${edge.labelY})`}>
                     <rect
-                      x={-34}
-                      y={-9}
-                      width={68}
-                      height={18}
-                      rx={2}
+                      x={-38}
+                      y={-10}
+                      width={76}
+                      height={20}
+                      rx={6}
                       fill="#FFFFFF"
                       stroke={strokeColor}
-                      strokeWidth={1}
+                      strokeWidth={1.1}
                     />
                     <text
                       x={0}
                       y={3.5}
                       textAnchor="middle"
-                      fontSize="9"
+                      fontSize="9.5"
+                      fontWeight="600"
                       fontFamily="ui-monospace, SFMono-Regular, monospace"
                       fill={isDyn ? "#92400E" : "#1E40AF"}
                     >
@@ -312,69 +311,65 @@ export function ImpactGraph({
                   y={0}
                   width={node.width}
                   height={node.height}
-                  rx={2}
+                  rx={10}
                   fill={st.bg}
-                  stroke={isSelected ? "#0A0A0A" : st.border}
-                  strokeWidth={isSelected ? 2.2 : 1.2}
+                  stroke={isSelected ? "#171717" : st.border}
+                  strokeWidth={isSelected ? 2.4 : 1.3}
                 />
-                {/* Left accent strip */}
-                <rect x={0} y={0} width={4} height={node.height} fill={st.dot} />
-
-                {/* Top row: label + category micro-badge */}
+                {/* Top Row: Cleanly bounded node title + spacious micro-pill */}
                 <text
-                  x={12}
-                  y={21}
+                  x={14}
+                  y={25}
                   fontSize="12"
-                  fontWeight="600"
+                  fontWeight="700"
                   fontFamily="ui-monospace, SFMono-Regular, monospace"
                   fill={st.text}
                 >
-                  {truncateMiddle(node.label, 22)}
+                  {truncateText(node.label, 19)}
                 </text>
 
                 <rect
-                  x={node.width - 62}
-                  y={8}
-                  width={54}
-                  height={16}
-                  rx={1.5}
+                  x={node.width - 74}
+                  y={10}
+                  width={62}
+                  height={19}
+                  rx={5}
                   fill="#FFFFFF"
                   stroke={st.border}
                   strokeOpacity={0.55}
                 />
                 <text
-                  x={node.width - 35}
-                  y={19}
+                  x={node.width - 43}
+                  y={22.5}
                   textAnchor="middle"
-                  fontSize="8.5"
-                  fontWeight="600"
-                  fontFamily="ui-monospace, SFMono-Regular, monospace"
+                  fontSize="9"
+                  fontWeight="700"
                   fill={st.text}
                 >
                   {st.badge}
                 </text>
 
-                {/* Bottom row: file path + hop info */}
+                {/* Bottom Row: File path + hop indicator */}
                 <text
-                  x={12}
-                  y={42}
-                  fontSize="10"
+                  x={14}
+                  y={47}
+                  fontSize="10.5"
                   fontFamily="ui-monospace, SFMono-Regular, monospace"
                   fill="#525252"
                 >
-                  {truncateMiddle(node.file, 26)}
+                  {truncateText(node.file, 26)}
                 </text>
 
                 {typeof node.distance === "number" && (
                   <text
-                    x={node.width - 10}
-                    y={42}
+                    x={node.width - 13}
+                    y={47}
                     textAnchor="end"
-                    fontSize="10"
-                    fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    fontSize="10.5"
+                    fontWeight="600"
                     fill="#525252"
                   >
-                    d={node.distance}
+                    {node.distance} {node.distance === 1 ? "hop" : "hops"}
                   </text>
                 )}
               </g>
