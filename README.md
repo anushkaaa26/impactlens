@@ -4,6 +4,7 @@
 
 **Deterministic Change-Impact Test Selection, Diff-Scoped AST Mutation Verification & CI Control-Plane Dashboard**
 
+[![Live Dashboard](https://img.shields.io/badge/Live%20Dashboard-Vercel-C4000A?style=flat-square&logo=vercel&logoColor=white)](https://impactlens-lyart-ten.vercel.app)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-171717?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![DuckDB](https://img.shields.io/badge/Graph%20Store-DuckDB-FFF000?style=flat-square&logo=duckdb&logoColor=black)](https://duckdb.org/)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -19,7 +20,7 @@
 
 ![ImpactLens Dashboard Walkthrough](./docs/assets/impactlens-walkthrough.gif)
 
-[Live Dashboard (Deploy on Vercel)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanushkaaa26%2Fimpactlens&root-directory=web) · [Architecture](#architecture) · [Quickstart](#quickstart) · [Benchmark Harness](#benchmark-methodology--results) · [Deterministic Gate](#mutation-gated-test-generation) · [Honest Limitations](./LIMITATIONS.md)
+[**Live Dashboard (Vercel)**](https://impactlens-lyart-ten.vercel.app) · [Architecture](#architecture) · [Quickstart](#quickstart) · [Benchmark Harness](#benchmark-methodology--results) · [Deterministic Gate](#mutation-gated-test-generation) · [Honest Limitations](./LIMITATIONS.md)
 
 </div>
 
@@ -209,11 +210,13 @@ API endpoints exposed by `impactlens/api.py`:
 - `GET /select?base=HEAD~1&head=HEAD` — Live impacted tests, reasoning paths & uncovered functions
 - `GET /benchmark` — Benchmark tearsheets from `benchmark/results/` (or `sample_benchmark.json`)
 
-### Deploying the Dashboard to Vercel
+### Live Deployment & Vercel Setup
 
-The Next.js frontend in `web/` is zero-backend-dependency Vercel-ready (automatically switching to `Sample Tearsheet` mode from `web/public/data/sample_benchmark.json` when FastAPI is offline):
+**Live Dashboard:** **https://impactlens-lyart-ten.vercel.app**
 
-1. Import `https://github.com/anushkaaa26/impactlens` in [Vercel](https://vercel.com/new).
+The Next.js frontend in `web/` runs serverless on Vercel with zero backend dependencies (automatically rendering `Sample Tearsheet` data from `web/public/data/sample_benchmark.json` when FastAPI is offline):
+
+1. Import `https://github.com/anushkaaa26/impactlens` in [Vercel](https://vercel.com/new) (or deploy `web/` directly via `vercel --prod`).
 2. Set **Root Directory** to `web`.
 3. Keep Framework Preset as **Next.js** (`npm run build`).
 4. *(Optional)* Add `NEXT_PUBLIC_API_URL` pointing to a hosted FastAPI instance to activate the `Live API` badge.

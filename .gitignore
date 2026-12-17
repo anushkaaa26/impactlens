@@ -17,9 +17,10 @@ coverage.xml
 .testmondata
 junit.xml
 
-# Node / Next.js
+# Node / Next.js / Vercel
 node_modules/
 .next/
+.vercel/
 out/
 
 # Environment & OS
